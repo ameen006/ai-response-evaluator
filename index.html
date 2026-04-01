@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Response Evaluator</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #2d3748; min-height: 100vh; }
+  header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 24px 32px; }
+  header h1 { font-size: 24px; font-weight: 700; }
+  header p { font-size: 14px; opacity: 0.85; margin-top: 4px; }
+  .container { max-width: 900px; margin: 32px auto; padding: 0 20px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+  .stat-card { background: white; border-radius: 12px; padding: 20px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+  .stat-num { font-size: 32px; font-weight: 700; color: #667eea; }
+  .stat-label { font-size: 12px; color: #718096; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .card { background: white; border-radius: 16px; padding: 28px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); margin-bottom: 24px; }
+  .card h2 { font-size: 18px; font-weight: 600; margin-bottom: 20px; color: #2d3748; border-bottom: 2px solid #667eea; padding-bottom: 10px; }
+  label { display: block; font-size: 13px; font-weight: 600; color: #4a5568; margin-bottom: 6px; margin-top: 16px; }
+  input[type="text"], textarea { width: 100%; padding: 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 14px; font-family: inherit; transition: border 0.2s; }
+  input[type="text"]:focus, textarea:focus { outline: none; border-color: #667eea; }
+  textarea { resize: vertical; min-height: 100px; }
+  .score-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+  .score-item { text-align: center; }
+  .score-item label { font-size: 12px; color: #4a5568; font-weight: 600; text-transform: uppercase; }
+  .score-item input[type="range"] { width: 100%; margin: 8px 0; accent-color: #667eea; }
+  .score-value { font-size: 24px; font-weight: 700; color: #667eea; }
+  .btn { background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; padding: 12px 32px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 20px; transition: opacity 0.2s; }
+  .btn:hover { opacity: 0.9; }
+  .toast { display: none; background: #48bb78; color: white; padding: 12px 20px; border-radius: 8px; text-align: center; margin-top: 12px; font-weight: 600; }
+  .results-list { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+  .result-item { border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 16px; transition: border-color 0.2s; }
+  .result-item:hover { border-color: #667eea; }
+  .result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .result-q { font-weight: 600; font-size: 14px; color: #2d3748; }
+  .avg-badge { background: #667eea; color: white; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 20px; }
+  .avg-badge.high { background: #48bb78; }
+  .avg-badge.mid { background: #ed8936; }
+  .avg-badge.low { background: #fc8181; }
+  .result-response { font-size: 13px; color: #718096; margin-bottom: 10px; background: #f7fafc; padding: 8px 12px; border-radius: 6px; }
+  .scores-row { display: flex; gap: 12px; font-size: 12px; color: #4a5568; }
+  .score-pill { background: #edf2f7; padding: 3px 10px; border-radius: 20px; }
+  .result-feedback { font-size: 12px; color: #718096; margin-top: 6px; font-style: italic; }
+  .result-meta { font-size: 11px; color: #a0aec0; margin-top: 6px; }
+  .empty { text-align: center; color: #a0aec0; padding: 32px; font-size: 14px; }
+  @media (max-width: 600px) { .stats-grid { grid-template-columns: repeat(2,1fr); } .score-group { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 AI Response Evaluator</h1>
+  <p>Evaluate AI-generated responses for accuracy, clarity, and helpfulness</p>
+</header>
+
+<div class="container">
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-num" id="s-total">0</div><div class="stat-label">Total Evaluations</div></div>
+    <div class="stat-card"><div class="stat-num" id="s-acc">0</div><div class="stat-label">Avg Accuracy</div></div>
+    <div class="stat-card"><div class="stat-num" id="s-clar">0</div><div class="stat-label">Avg Clarity</div></div>
+    <div class="stat-card"><div class="stat-num" id="s-help">0</div><div class="stat-label">Avg Helpfulness</div></div>
+  </div>
+
+  <!-- Form -->
+  <div class="card">
+    <h2>📝 New Evaluation</h2>
+    <label>Your Name</label>
+    <input type="text" id="evaluator" placeholder="e.g. Mohamed Amine">
+    <label>Question asked to AI</label>
+    <input type="text" id="question" placeholder="e.g. What is machine learning?">
+    <label>AI Response to evaluate</label>
+    <textarea id="ai_response" placeholder="Paste the AI response here..."></textarea>
+    <label>Scores</label>
+    <div class="score-group">
+      <div class="score-item">
+        <label>Accuracy</label>
+        <div class="score-value" id="acc-val">5</div>
+        <input type="range" min="1" max="10" value="5" id="accuracy" oninput="document.getElementById('acc-val').textContent=this.value">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#a0aec0"><span>1</span><span>10</span></div>
+      </div>
+      <div class="score-item">
+        <label>Clarity</label>
+        <div class="score-value" id="clar-val">5</div>
+        <input type="range" min="1" max="10" value="5" id="clarity" oninput="document.getElementById('clar-val').textContent=this.value">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#a0aec0"><span>1</span><span>10</span></div>
+      </div>
+      <div class="score-item">
+        <label>Helpfulness</label>
+        <div class="score-value" id="help-val">5</div>
+        <input type="range" min="1" max="10" value="5" id="helpfulness" oninput="document.getElementById('help-val').textContent=this.value">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#a0aec0"><span>1</span><span>10</span></div>
+      </div>
+    </div>
+    <label>Written Feedback (optional)</label>
+    <textarea id="feedback" placeholder="Explain your scores — what was good or bad about this response?" style="min-height:70px"></textarea>
+    <button class="btn" onclick="submitEval()">Submit Evaluation</button>
+    <div class="toast" id="toast">✅ Evaluation saved successfully!</div>
+  </div>
+
+  <!-- Results -->
+  <div class="card">
+    <h2>📊 Recent Evaluations</h2>
+    <div class="results-list" id="results-list"><div class="empty">No evaluations yet. Submit your first one above!</div></div>
+  </div>
+</div>
+
+<script>
+async function loadStats() {
+  const r = await fetch('/stats');
+  const d = await r.json();
+  document.getElementById('s-total').textContent = d.total;
+  document.getElementById('s-acc').textContent = d.avg_accuracy;
+  document.getElementById('s-clar').textContent = d.avg_clarity;
+  document.getElementById('s-help').textContent = d.avg_helpfulness;
+}
+
+async function loadResults() {
+  const r = await fetch('/results');
+  const data = await r.json();
+  const list = document.getElementById('results-list');
+  if (!data.length) { list.innerHTML = '<div class="empty">No evaluations yet. Submit your first one above!</div>'; return; }
+  list.innerHTML = data.map(e => {
+    const avgClass = e.average >= 7 ? 'high' : e.average >= 4 ? 'mid' : 'low';
+    return `<div class="result-item">
+      <div class="result-header">
+        <div class="result-q">Q: ${e.question}</div>
+        <span class="avg-badge ${avgClass}">Avg: ${e.average}/10</span>
+      </div>
+      <div class="result-response">${e.ai_response.substring(0, 150)}${e.ai_response.length > 150 ? '...' : ''}</div>
+      <div class="scores-row">
+        <span class="score-pill">🎯 Accuracy: ${e.accuracy}/10</span>
+        <span class="score-pill">💬 Clarity: ${e.clarity}/10</span>
+        <span class="score-pill">🤝 Helpfulness: ${e.helpfulness}/10</span>
+      </div>
+      ${e.feedback ? `<div class="result-feedback">💭 "${e.feedback}"</div>` : ''}
+      <div class="result-meta">By ${e.evaluator || 'Anonymous'} · ${e.date}</div>
+    </div>`;
+  }).join('');
+}
+
+async function submitEval() {
+  const q = document.getElementById('question').value.trim();
+  const r = document.getElementById('ai_response').value.trim();
+  const ev = document.getElementById('evaluator').value.trim();
+  if (!q || !r) { alert('Please fill in the question and AI response!'); return; }
+  await fetch('/submit', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      question: q, ai_response: r, evaluator: ev || 'Anonymous',
+      accuracy: parseInt(document.getElementById('accuracy').value),
+      clarity: parseInt(document.getElementById('clarity').value),
+      helpfulness: parseInt(document.getElementById('helpfulness').value),
+      feedback: document.getElementById('feedback').value.trim()
+    })
+  });
+  document.getElementById('question').value = '';
+  document.getElementById('ai_response').value = '';
+  document.getElementById('feedback').value = '';
+  document.getElementById('accuracy').value = 5; document.getElementById('acc-val').textContent = 5;
+  document.getElementById('clarity').value = 5; document.getElementById('clar-val').textContent = 5;
+  document.getElementById('helpfulness').value = 5; document.getElementById('help-val').textContent = 5;
+  const toast = document.getElementById('toast');
+  toast.style.display = 'block';
+  setTimeout(() => toast.style.display = 'none', 3000);
+  loadStats(); loadResults();
+}
+
+loadStats(); loadResults();
+</script>
+</body>
+</html>
